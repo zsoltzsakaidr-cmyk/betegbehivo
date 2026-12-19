@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Betegbehívó – helyi mód</title>
+<style>
+  :root { --sand: #a68a6f; --bronze: #9a734a; --beige: #f3ede6; --ink: #3a312a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Open Sans", system-ui, sans-serif; background: var(--beige); color: var(--ink); }
+  header { background: var(--sand); color: #fff; padding: 22px 28px; display: flex; align-items: center; gap: 18px; }
+  header img { height: 54px; }
+  header h1 { font: 800 22px/1.2 Montserrat, sans-serif; margin: 0; letter-spacing: .02em; }
+  header p { margin: 2px 0 0; opacity: .9; }
+  main { max-width: 980px; margin: 26px auto; padding: 0 20px; display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  .card { background: #fff; border-radius: 18px; padding: 24px; box-shadow: 0 2px 10px rgba(58,49,42,.08); }
+  .card h2 { font: 700 19px Montserrat, sans-serif; margin: 0 0 6px; color: var(--bronze); }
+  .btn { display: block; text-align: center; background: var(--bronze); color: #fff; text-decoration: none; font: 700 18px Montserrat, sans-serif;
+         padding: 16px; border-radius: 12px; margin: 14px 0 6px; }
+  .btn:hover { filter: brightness(1.08); }
+  .url { font: 700 20px/1.3 Montserrat, monospace; background: var(--beige); padding: 10px 12px; border-radius: 10px; word-break: break-all; margin: 10px 0; }
+  .qr { display: flex; justify-content: center; margin: 8px 0; }
+  .qr img { width: 220px; height: 220px; image-rendering: pixelated; }
+  .wide { grid-column: 1 / -1; }
+  .warn { background: #fff4e0; border-left: 5px solid #d08a2c; }
+  ol { padding-left: 20px; margin: 8px 0 0; } li { margin: 4px 0; }
+  small { color: #7a6b5d; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo-light.png" alt="">
+  <div><h1>Betegbehívó – helyi mód (internet nélkül)</h1><p>A rendelő saját wifijén működik. Ezt az ablakot és a fekete ablakot hagyd nyitva.</p></div>
+</header>
+<main>
+  <div class="card warn wide" id="lh" hidden>
+    <b>Figyelem:</b> ez az oldal „localhost” címen nyílt meg, így a tablet nem fogja elérni. Kattints erre a címre:
+    <div class="url" id="lhurl"></div>
+  </div>
+  <div class="card warn wide" id="nonet" hidden>
+    <b>Nem találok hálózatot.</b> Csatlakoztasd a gépet a rendelő wifijéhez, majd indítsd újra az INDITAS fájlt.
+  </div>
+  <div class="card">
+    <h2>1. Orvosi képernyő (ezen a gépen)</h2>
+    <p>Innen hívod be a betegeket, pont úgy, mint a megszokott felületen.</p>
+    <a class="btn" id="doc" href="/index.html#orvos-1">Orvosi képernyő megnyitása</a>
+    <small>Első alkalommal adj meg egy PIN-kódot (lehet ugyanaz, mint a felhős változatban).</small>
+  </div>
+  <div class="card">
+    <h2>2. Váró-kijelző (tablet a váróban)</h2>
+    <p>A tableten olvasd be a QR-kódot a kamerával, vagy írd be a címet a böngészőbe:</p>
+    <div class="qr" id="qr1"></div>
+    <div class="url" id="tab1"></div>
+  </div>
+  <div class="card">
+    <h2>3. Bejelentkező tablet (az ajtónál)</h2>
+    <p>Ha az ajtónál is van tablet, azon ezt nyisd meg:</p>
+    <div class="qr" id="qr2"></div>
+    <div class="url" id="tab2"></div>
+  </div>
+  <div class="card">
+    <h2>Fontos</h2>
+    <ol>
+      <li>A tabletek <b>ugyanarra a wifire</b> csatlakozzanak, mint ez a gép.</li>
+      <li>A betegek telefonja is csak akkor éri el a QR-kódot, ha a rendelő wifijén vannak.</li>
+      <li>Ez a gép ne aludjon el rendelés közben.</li>
+    </ol>
+  </div>
+  <div class="card wide">
+    <h2>Ha a tablet nem éri el a címet</h2>
+    <ol>
+      <li>Ellenőrizd, hogy a tablet és ez a gép <b>ugyanazon a wifin</b> van-e (vendég-wifi nem jó).</li>
+      <li>Kattints duplán a <b>TUZFAL-ENGEDELYEZES</b> fájlra, és engedélyezd (Igen).</li>
+      <li>Ha más címek is vannak, próbáld azokat is: <span id="others">–</span></li>
+    </ol>
+  </div>
+</main>
+<script src="/qrcode.js"></script>
+<script>
+(async () => {
+  let info = { urls: [] };
+  try { info = await (await fetch("/__cimek")).json(); } catch {}
+  const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const base = isLocal ? (info.urls[0] || location.origin) : location.origin;
+  if (isLocal && info.urls[0]) { const el = document.getElementById("lh"); el.hidden = false; document.getElementById("lhurl").innerHTML = '<a href="' + base + '/">' + base + '/</a>'; }
+  if (!info.urls.length) document.getElementById("nonet").hidden = false;
+  document.getElementById("doc").href = base + "/index.html#orvos-1";
+  const tabUrl = base + "/index.html?kijelzo=1#kijelzo", inUrl = base + "/index.html?tablet=1#bejelentkezes";
+  const qr = (id, u) => { try { const q = qrcode(0, "M"); q.addData(u); q.make(); document.getElementById(id).innerHTML = q.createImgTag(5, 8); } catch {} };
+  document.getElementById("tab1").textContent = tabUrl; qr("qr1", tabUrl);
+  document.getElementById("tab2").textContent = inUrl; qr("qr2", inUrl);
+  const others = info.urls.filter(u => u !== base);
+  document.getElementById("others").textContent = others.length ? others.map(u => u + "/").join(" · ") : "nincs más cím";
+})();
+</script>
+</body>
+</html>
